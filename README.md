@@ -5,21 +5,20 @@ Enhancements for cmd setup and use.
 
 To install, clone the repository:
 ```
-set RADCMDPLUSDIR=%LOCALAPPDATA%\Programs\RadSoft\RadCmdPlus
-git clone https://github.com/RadAd/RadCmdPlus.git "%RADCMDPLUSDIR%"
+git clone https://github.com/RadAd/RadCmdPlus.git "%LOCALAPPDATA%\Programs\RadSoft\RadCmdPlus"
 ```
 
 Add the following lines to your cmd startup script:
 ```
-set RADCMDPLUSDIR=%LOCALAPPDATA%\Programs\RadSoft\RadCmdPlus
-call "%RADCMDPLUSDIR%\CmdStartup.bat"
+@call "%LOCALAPPDATA%\Programs\RadSoft\RadCmdPlus\CmdStartup.bat"
 ```
 
 ## [CmdStartup](CmdStartup.bat)
 Initializes the cmd environment.
 
-For user customisation it executes all batch files in `%LOCALAPPDATA%\RadCmdPlus\Startup`,
-and loads the aliases from `%LOCALAPPDATA%\RadCmdPlus\macros.dat`.
+For user customisation it executes all batch files in `%LOCALAPPDATA%\RadCmdPlus\Startup`.
+Use [RadModule](bin/RadModule.bat) to add the [Startup Modules](#startup-modules) there,
+eg the Macros module loads the aliases from `%LOCALAPPDATA%\RadCmdPlus\macros\macros.dat`.
 
 ## Utilities
 
@@ -54,6 +53,11 @@ Save directory changes in history to quickly change to later.
 
 **alias:** scd
 
+### [RadModule](bin/RadModule.bat)
+Startup module management.
+
+List, install or uninstall the [Startup Modules](#startup-modules) for the current user.
+
 ### [RadPostCd](bin/RadPostCd.bat)
 All batch files in `%LOCALAPPDATA%\RadCmdPlus\PostCd` will be executed after current directory is changed.
 
@@ -80,20 +84,26 @@ Shim management.
 Use shims instead of extending the path.
 
 ## Startup Modules
-Standard modules you can chose to use. To use them they need to be installed.
+The batch files in the repository's [Startup](Startup) folder are optional example modules.
+CmdStartup does not run them from there: it only runs the batch files in `%LOCALAPPDATA%\RadCmdPlus\Startup`.
+
+To use a module, install it for the current user with [RadModule](bin/RadModule.bat):
+```
+RadModule list
+RadModule install Macros
+RadModule install *
+```
+Installing writes a one-line batch file to `%LOCALAPPDATA%\RadCmdPlus\Startup` that calls the module in the repository,
+so it picks up repository updates. It takes effect in new cmd windows.
+To change a module, copy it to `%LOCALAPPDATA%\RadCmdPlus\Startup` and edit the copy instead:
+RadModule never replaces or removes a file it did not write.
 
 ### [Computer](Startup/Computer.bat)
-Execute computer specific starup batch files.
-
-To install `echo call ^"^%RADCMDPLUSDIR^%\Startup\Computer.bat^"> "%RADCMDPLUSUSERDIR%\Startup\Computer.bat"`
+Execute computer specific startup batch files from `%LOCALAPPDATA%\RadCmdPlus\Startup\%COMPUTERNAME%`.
 
 ### [Macros](Startup/Macros.bat)
 Load macros files using [doskey](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/doskey).
 
-To install `echo call ^"^%RADCMDPLUSDIR^%\Startup\Macros.bat^"> "%RADCMDPLUSUSERDIR%\Startup\Macros.bat"`
-
 ### [Shims](Startup/Shims.bat)
 Initialisation for RadShim.bat.
-
-To install `echo call ^"^%RADCMDPLUSDIR^%\Startup\Shims.bat^"> "%RADCMDPLUSUSERDIR%\Startup\Shims.bat"`
 
