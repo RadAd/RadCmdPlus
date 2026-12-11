@@ -1,22 +1,24 @@
 @echo off
-setlocal ENABLEDELAYEDEXPANSION
+rem Read the text with delayed expansion off so ! and ^ survive
+setlocal DisableDelayedExpansion
 rem TODO If output is not console then remove colors ie _isatty(fileno(stdout))
 
 if not defined ESC set ESC=
 if not defined BEL set BEL=
 
 set "_=%*"
-if not defined _ echo. & exit /b 0
+if not defined _ echo.& exit /b 0
 
 set "_=%_:"={quote}%"
 
-set "_=%_:<=^<%"
-set "_=%_:>=^>%"
-set "_=%_:|=^|%"
+rem From here the text is only read with !_!, so its special characters are
+rem never parsed and need no escaping. Use {amp} for & since call drops it.
+setlocal EnableDelayedExpansion
 
-set "_=!_:{gt}=^>!"
-set "_=!_:{lt}=^<!"
-set "_=!_:{pipe}=^|!"
+set "_=!_:{gt}=>!"
+set "_=!_:{lt}=<!"
+set "_=!_:{pipe}=|!"
+set "_=!_:{amp}=&!"
 rem set "_=!_:{quote}=""!"
 
 set "_=!_:{reset}=%ESC%[0m!"
@@ -42,12 +44,13 @@ set "_=!_:{bgpurple}=%ESC%[45m!"
 set "_=!_:{bgcyan}=%ESC%[46m!"
 set "_=!_:{bgwhite}=%ESC%[47m!"
 
-set "_=!_:{bel}=%BEL%!
+set "_=!_:{bel}=%BEL%!"
 set "_=!_:{error}=%ESC%[31m!"
 set "_=!_:{warning}=%ESC%[33m!"
 set "_=!_:{info}=%ESC%[34m!"
 
-set "_=%_%%ESC%[0m"
+set "_=!_!%ESC%[0m"
 rem set "_=!_:%ESC%=\e!"
 
-echo.%_:{quote}="%
+set "_=!_:{quote}="!"
+echo(!_!

@@ -1,38 +1,41 @@
 @echo off
 
 :: Initialise special characters globally if they don't exist yet (saves CPU cycles)
-if not defined _ESC_LF  for /F "delims=" %%a in ('echo^.') do set "_ESC_LF=%%a"
-if not defined _ESC_ESC for /F %%a in ('echo off ^| choice /c e /n') do set "_ESC_ESC=%%a"
+:: ESC from the prompt code $E, CR from copy /Z's progress output,
+:: BS (used as a placeholder for \\) from the prompt code $H
+if not defined _ESC_ESC for /F %%a in ('echo prompt $E^| cmd /d') do set "_ESC_ESC=%%a"
 if not defined _ESC_CR  for /F %%a in ('copy /Z "%~f0" nul') do set "_ESC_CR=%%a"
-if not defined _ESC_SUB for /F %%a in ('cmd /c exit 1') do set "_ESC_SUB=%%a"
-
-:: Isolate environmental changes for the text processing step
-setlocal EnableDelayedExpansion
+if not defined _ESC_BS  for /F %%a in ('"prompt $H& for %%b in (1) do rem"') do set "_ESC_BS=%%a"
 
 if "%~1"=="" goto :eof
 
-:: Bring global variables into local scope safely
-set "LF=%_ESC_LF%"
-set "ESC=%_ESC_ESC%"
-set "CR=%_ESC_CR%"
-set "SUB=%_ESC_SUB%"
-
-:: Load the input text
+:: Isolate environmental changes for the text processing step
+:: Load the input text before enabling delayed expansion so ! and ^ survive
+setlocal DisableDelayedExpansion
 set "text=%~1"
 
+:: LF can't be captured with for /F; the two empty lines below are required
+set LF=^
+
+
+setlocal EnableDelayedExpansion
+
 :: Safeguard escaped backslashes (\\)
-set "text=!text:\\=%SUB%!"
+set "text=!text:\\=%_ESC_BS%!"
 
 :: Manually search and replace escape tokens
-set "text=!text:\e=%ESC%!"
-set "text=!text:\n=%LF%!"
-set "text=!text:\r=%CR%!"
+:: CR and LF are inserted through for variables: %CR% would be stripped
+:: and %LF% would end the line when the line is parsed
+set "text=!text:\e=%_ESC_ESC%!"
+for %%L in ("!LF!") do set "text=!text:\n=%%~L!"
+for %%C in ("!_ESC_CR!") do set "text=!text:\r=%%~C!"
 set "text=!text:\t=	!"
 
 :: Restore the literal backslashes
-set "text=!text:%SUB%=\!"
+set "text=!text:%_ESC_BS%=\!"
 
 :: Print the final processed string without a trailing newline
 <nul set /p "=!text!"
 
+endlocal
 endlocal

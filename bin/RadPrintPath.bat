@@ -14,19 +14,27 @@ endlocal
 goto :eof
 
 :process
-set _=%~1
-for %%I in (" " : \ ( ")" ) do @set _=!_:%%~I=_!
+set "_=%~1"
+set "_=%_:^=%"
+for %%I in (" " : \ ( ")" "&" ) do @set "_=!_:%%~I=_!"
 
-set DIR=%~1
+rem DIR_ARG keeps the ^) escapes for the if block below; call drops a
+rem literal &, so pass it to RadColorEcho as {amp}
+rem (call :process doubled the carets, undo that first)
+set "DIR_ARG=%~1"
+set "DIR_ARG=%DIR_ARG:^^=^%"
+set "DIR_ARG=%DIR_ARG:&={amp}%"
+set "DIR=%~1"
+set "DIR=%DIR:^=%"
 
 if defined %_% (
-    call RadColorEcho %DUPLICATE%%DIR% [Duplicate]{reset}
-) else if exist "%DIR:^=%" (
-    echo.%DIR%
+    call RadColorEcho %DUPLICATE%%DIR_ARG% [Duplicate]{reset}
+) else if exist "%DIR%" (
+    echo(!DIR!
 ) else (
-    call RadColorEcho %NOT_EXIST%%DIR% [Not Exist]{reset}
+    call RadColorEcho %NOT_EXIST%%DIR_ARG% [Not Exist]{reset}
 )
-set %_%=1
+set "%_%=1"
 goto :eof
 
 :_usage

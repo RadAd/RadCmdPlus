@@ -56,13 +56,13 @@ goto :eof
 if not "%~1" == "" (echo Too many parameters >&2 & exit /b 1)
 where fzf > NUL 2>&1 || (echo Cannot find fzf >&2 & exit /b 1)
 if not exist "%file%" (echo No bookmarks >&2 & exit /b 1)
-endlocal & for /f %%f in ('type "%file%" ^| fzf --height=~10 --exact') do @%RADCMDPLUS_CHDIR% %%f
+endlocal & for /f "delims=" %%f in ('type "%file%" ^| fzf --height=~10 --exact') do @%RADCMDPLUS_CHDIR% "%%f"
 goto :eof
 
 :searchpre
 where fzf > NUL 2>&1 || (echo Cannot find fzf >&2 & exit /b 1)
 if not exist "%file%" (echo No bookmarks >&2 & exit /b 1)
-endlocal & for /f %%f in ('type "%file%" ^| fzf --height=~10 --exact --query="%*" --select-1') do @%RADCMDPLUS_CHDIR% %%f
+endlocal & for /f "delims=" %%f in ('type "%file%" ^| fzf --height=~10 --exact --query="%*" --select-1') do @%RADCMDPLUS_CHDIR% "%%f"
 goto :eof
 
 :usage

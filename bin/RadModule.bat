@@ -13,16 +13,25 @@ if /I "%command%" == "list" goto :list
 if /I "%command%" == "install" shift & goto :install
 if /I "%command%" == "uninstall" shift & goto :uninstall
 if "%command%" == "/?" goto :usage
-echo Unknown command: %1>&2
+>&2 echo Unknown command: %1
 exit /b 1
 
 :list
 for %%f in ("%_SRC%\*.bat") do call :list_one "%%~nf"
+Rem stubs left behind for modules that no longer exist
+for %%f in ("%_DST%\*.bat") do if not exist "%_SRC%\%%~nxf" call :list_orphan "%%~nf"
 goto :eof
 
 :list_one
 call :state %1
-if "%_STATE%" == "stub" (call "%_COLOR%" {green}installed{reset}  %~1) else if "%_STATE%" == "custom" (call "%_COLOR%" {warning}custom{reset}     %~1 {white}^(your own %_DST%\%~1.bat^){reset}) else (call "%_COLOR%" -          %~1)
+if "%_STATE%" == "stub" call "%_COLOR%" {green}installed{reset}  %~1& goto :eof
+if "%_STATE%" == "custom" call "%_COLOR%" {warning}custom{reset}     %~1 {white}(your own %_DST%\%~1.bat){reset}& goto :eof
+call "%_COLOR%" -          %~1
+goto :eof
+
+:list_orphan
+call :state %1
+if "%_STATE%" == "stub" call "%_COLOR%" {error}missing{reset}    %~1 {white}(module no longer exists, see %~n0 uninstall){reset}
 goto :eof
 
 :install
@@ -46,7 +55,7 @@ goto :eof
 if "%~1" == "" (echo Missing module name>&2 & exit /b 1)
 :uninstall_next
 if "%~1" == "" exit /b %_ERR%
-call :for_each_module "%~1" :uninstall_one
+call :for_each_module "%~1" :uninstall_one orphans
 shift
 goto :uninstall_next
 
@@ -59,6 +68,7 @@ call "%_COLOR%" Uninstalled: {green}%~1{reset}
 goto :eof
 
 Rem %1 module name or wildcard, %2 label to call with each matching module name
+Rem %3 "orphans" to also match stubs whose module no longer exists
 Rem dir /b gives the file's real name, so the stub matches the module's casing
 :for_each_module
 set _FOUND=
@@ -66,7 +76,19 @@ for /f "delims=" %%f in ('dir /b /a-d "%_SRC%\%~1.bat" 2^>nul') do (
     set _FOUND=1
     call %2 "%%~nf"
 )
+if /I "%~3" == "orphans" for /f "delims=" %%f in ('dir /b /a-d "%_DST%\%~1.bat" 2^>nul') do (
+    if not exist "%_SRC%\%%f" call :orphan_stub "%%~nf" %2
+)
 if not defined _FOUND (call "%_COLOR%" Unknown module: {error}%~1{reset} - see {white}%~n0 list{reset}>&2 & set _ERR=1)
+goto :eof
+
+Rem %1 name of a file in the user's Startup folder with no module, %2 label
+Rem Only this script's stubs count: the user's own files are left alone
+:orphan_stub
+call :state %1
+if not "%_STATE%" == "stub" goto :eof
+set _FOUND=1
+call %2 %1
 goto :eof
 
 Rem Sets _STATE for module %1 in the user's Startup folder:
@@ -78,7 +100,7 @@ set "_STATE=none"
 if not exist "%_DST%\%~1.bat" goto :eof
 set "_STATE=custom"
 set "_LINES="
-for /f %%n in ('type "%_DST%\%~1.bat" ^| find /c /v ""') do set "_LINES=%%n"
+for /f %%n in ('type "%_DST%\%~1.bat" ^| %SystemRoot%\System32\find.exe /c /v ""') do set "_LINES=%%n"
 if not "%_LINES%" == "1" goto :eof
 set "_LINE="
 set /p _LINE=<"%_DST%\%~1.bat"

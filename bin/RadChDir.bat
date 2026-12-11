@@ -1,17 +1,20 @@
 @echo off
 setlocal ENABLEEXTENSIONS
-set _=%~1
+set "_=%~1"
 set CHDIR=cd /d
 
 if not defined HOME set HOME=%HOMEDRIVE%%HOMEPATH%
 
 if not defined _ (cd && goto :eof)
 if "%_%"=="/?" goto :usage
-if "%_%"=="-" set _=%RADCD_LAST%
-if "%_:~0,1%"=="~" set _=%HOME%%_:~1%
+if "%_%"=="-" if not defined RADCD_LAST (echo No previous directory>&2 & exit /b 1)
+if "%_%"=="-" set "_=%RADCD_LAST%"
+if "%_:~0,1%"=="~" set "_=%HOME%%_:~1%"
 if "%_:~0,2%"=="\\" set CHDIR=pushd
 
-endlocal && set RADCD_LAST=%CD% && call %CHDIR% %_% && call RadPostCd.bat
+rem %CD% expands before the cd runs, so it is the directory being left.
+rem RADCD_LAST only changes when the cd succeeds.
+endlocal & %CHDIR% "%_%" && set "RADCD_LAST=%CD%" && call RadPostCd.bat
 goto :eof
 
 :usage
