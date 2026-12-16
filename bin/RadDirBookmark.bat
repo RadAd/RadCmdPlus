@@ -1,8 +1,9 @@
 @echo off
-setlocal ENABLEDELAYEDEXPANSION
+rem Delayed expansion stays off so directories containing ! are not changed
+setlocal DisableDelayedExpansion
 set name=.dirbookmarks
 set file=%LOCALAPPDATA%\RadCmdPlus\%name%
-set command=%~1
+set "command=%~1"
 
 if not defined RADCMDPLUS_CHDIR set RADCMDPLUS_CHDIR=cd /d
 
@@ -21,7 +22,10 @@ goto :eof
 if "%~1" == "" (echo Missing directory >&2 & exit /b 1)
 if not "%~2" == "" (echo Too many parameters >&2 & exit /b 1)
 setlocal
-cd /d %1 && echo.!CD!>> "%file%"
+cd /d "%~1" || exit /b 1
+setlocal EnableDelayedExpansion
+>> "!file!" echo(!CD!
+endlocal
 endlocal
 goto :eof
 
@@ -29,7 +33,6 @@ goto :eof
 if "%~1" == "" (echo Missing directory >&2 & exit /b 1)
 if not "%~2" == "" (echo Too many parameters >&2 & exit /b 1)
 if not exist "%file%" (echo No bookmarks >&2 & exit /b 1)
-setlocal DisableDelayedExpansion
 rem Double the backslashes: a trailing one would escape the closing quote
 set "_find=%~1"
 set "_find=%_find:\=\\%"
@@ -45,7 +48,7 @@ if not "%~2" == "" (echo Too many parameters >&2 & exit /b 1)
 if not exist "%file%" (echo No bookmarks >&2 & exit /b 1)
 set LINE=%1
 set dir=
-for /f "usebackq tokens=1,* delims=:" %%i in (`type "%file%" ^| findstr /N /V ? ^| findstr /B /C:"%LINE%:"`) do @set dir=%%j
+for /f "usebackq tokens=1,* delims=:" %%i in (`type "%file%" ^| findstr /N /V ? ^| findstr /B /C:"%LINE%:"`) do @set "dir=%%j"
 if not defined dir (echo Bookmark not found >&2 & exit /b 1)
 endlocal & %RADCMDPLUS_CHDIR% "%dir%"
 goto :eof
@@ -67,7 +70,19 @@ goto :eof
 :searchpre
 where fzf > NUL 2>&1 || (echo Cannot find fzf >&2 & exit /b 1)
 if not exist "%file%" (echo No bookmarks >&2 & exit /b 1)
-endlocal & for /f "delims=" %%f in ('type "%file%" ^| fzf --height=~10 --exact --query="%*" --select-1') do @%RADCMDPLUS_CHDIR% "%%f"
+rem Join the words without their quotes, which would end the quotes around the query
+set "_q="
+:query_loop
+set "_w=%~1"
+if not defined _w goto :query_done
+set "_w=%_w:"=%"
+if defined _q (set "_q=%_q% %_w%") else set "_q=%_w%"
+shift /1
+goto :query_loop
+:query_done
+rem A trailing backslash would escape the closing quote
+if "%_q:~-1%"=="\" set "_q=%_q%\"
+endlocal & for /f "delims=" %%f in ('type "%file%" ^| fzf --height=~10 --exact --query="%_q%" --select-1') do @%RADCMDPLUS_CHDIR% "%%f"
 goto :eof
 
 :usage

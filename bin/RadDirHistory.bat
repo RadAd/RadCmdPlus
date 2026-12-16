@@ -1,8 +1,8 @@
 @echo off
-setlocal
+setlocal DisableDelayedExpansion
 set name=.dirhistory
 set file=%LOCALAPPDATA%\RadCmdPlus\%name%
-set command=%~1
+set "command=%~1"
 
 if not defined RADCMDPLUS_CHDIR set RADCMDPLUS_CHDIR=cd /d
 
@@ -17,8 +17,15 @@ goto :eof
 
 :add
 if not "%~1" == "" (echo Too many parameters >&2 & exit /b 1)
-set "CD_FIND=%CD%"
-set "CD_FIND=%CD_FIND:\=\\%"
+set "_dir=%CD%"
+rem RadChDir uses pushd for network directories, which maps a temporary drive letter.
+rem Save the network path, if the drive is still mapped to it.
+if not defined RADCD_UNC_%CD:~0,1% goto :add_dir
+setlocal EnableDelayedExpansion
+for /f "delims=" %%a in ("!RADCD_UNC_%CD:~0,1%!") do endlocal & set "_unc=%%a"
+%SystemRoot%\System32\net.exe use %CD:~0,2% 2>nul | findstr /I /E /C:" %_unc:\=\\%" > NUL && set "_dir=%_unc%%CD:~2%"
+:add_dir
+set "CD_FIND=%_dir:\=\\%"
 if not exist "%LOCALAPPDATA%\RadCmdPlus" md "%LOCALAPPDATA%\RadCmdPlus"
 rem Other cmd windows may be updating the file. Only one process at a time can open
 rem the lock file for writing, and it is released even if that process is killed.
@@ -37,8 +44,9 @@ if exist "%file%" (
   if errorlevel 2 (del "%file%.new") else move /y "%file%.new" "%file%" > NUL
 )
 rem Redirect first: a directory ending in a digit would otherwise read as a handle (eg 1>>)
-rem and escape & so a directory like R&D is written whole
->> "%file%" echo.%CD:&=^&%
+rem and use delayed expansion so & and ^ are written as they are
+setlocal EnableDelayedExpansion
+>> "!file!" echo(!_dir!
 exit /b 0
 
 :search
@@ -51,7 +59,19 @@ goto :eof
 :searchpre
 where fzf > NUL 2>&1 || (echo Cannot find fzf >&2 & exit /b 1)
 if not exist "%file%" (echo No directory history >&2 & exit /b 1)
-endlocal & for /f "delims=" %%f in ('type "%file%" ^| fzf --tac --height=~10 --exact --scheme=history --query="%*" --select-1') do @%RADCMDPLUS_CHDIR% "%%f"
+rem Join the words without their quotes, which would end the quotes around the query
+set "_q="
+:query_loop
+set "_w=%~1"
+if not defined _w goto :query_done
+set "_w=%_w:"=%"
+if defined _q (set "_q=%_q% %_w%") else set "_q=%_w%"
+shift /1
+goto :query_loop
+:query_done
+rem A trailing backslash would escape the closing quote
+if "%_q:~-1%"=="\" set "_q=%_q%\"
+endlocal & for /f "delims=" %%f in ('type "%file%" ^| fzf --tac --height=~10 --exact --scheme=history --query="%_q%" --select-1') do @%RADCMDPLUS_CHDIR% "%%f"
 goto :eof
 
 :list

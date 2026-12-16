@@ -44,8 +44,20 @@ if "%_:~0,2%"=="\\" set CHDIR=pushd
 
 rem %CD% expands before the cd runs, so it is the directory being left.
 rem RADCD_LAST only changes when the cd succeeds.
+if "%CHDIR%"=="pushd" goto :network
 endlocal & %CHDIR% "%_%" && set "RADCD_LAST=%CD%" && call RadPostCd.bat
 goto :eof
+
+:network
+for /f "tokens=1,2 delims=\" %%a in ("%_%") do set "_unc=\\%%a\%%b"
+endlocal & pushd "%_%" && set "RADCD_LAST=%CD%" && set "RADCD_UNC=%_unc%" && call :mapped && call RadPostCd.bat
+goto :eof
+
+:mapped
+rem Remember which share the temporary drive letter is for, so RadDirHistory can save the network path
+set "RADCD_UNC_%CD:~0,1%=%RADCD_UNC%"
+set "RADCD_UNC="
+exit /b 0
 
 :usage
 for %%i in (
