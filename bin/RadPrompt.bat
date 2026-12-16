@@ -1,5 +1,9 @@
 @echo off
-setlocal ENABLEDELAYEDEXPANSION
+rem Branch and folder names are untrusted: they can contain & | < > " ! and %
+rem Only pass them through :_encode and quoted set "x=...", never as call arguments
+setlocal DisableDelayedExpansion
+rem Don't run a git.exe or git.bat that is in the current directory
+set NoDefaultCurrentDirectoryInExePath=1
 
 if "%~1" == "" (goto :_usage || goto :eof)
 if "%~1" == "/?" (goto :_usage || goto :eof)
@@ -23,7 +27,7 @@ set BRANCH_ICON=$S
 
 rem ==============
 
-if not defined HOME set HOME=%USERPROFILE%
+if not defined HOME set "HOME=%USERPROFILE%"
 if not defined RAD_PROMPT_COLORS set RAD_PROMPT_COLORS=31 32 33 34 35 36 37
 
 set _=
@@ -44,8 +48,8 @@ shift
 goto :_loop
 
 :_end
-set _=%_%%COLOR_BG_RESET%%COLOR_NOT_REVERSE%%LINE_END%%COLOR_RESET%
-endlocal && prompt %_%
+set "_=%_%%COLOR_BG_RESET%%COLOR_NOT_REVERSE%%LINE_END%%COLOR_RESET%"
+endlocal & set "PROMPT=%_%"
 goto :eof
 
 :_setcolor
@@ -61,53 +65,75 @@ set COLOR_BEGIN=%ESC%[%COLOR_BEGIN%m
 set COLOR_END=%ESC%[%COLOR_END%m
 goto :eof
 
+:_encode
+rem Make TEXT safe to show in the prompt, using the prompt codes for special characters
+if not defined TEXT goto :eof
+set "TEXT=%TEXT:"='%"
+set "TEXT=%TEXT:$=$$%"
+set "TEXT=%TEXT:&=$A%"
+set "TEXT=%TEXT:|=$B%"
+set "TEXT=%TEXT:<=$L%"
+set "TEXT=%TEXT:>=$G%"
+goto :eof
+
 :_add
-call :_set_color !COLOR[%C%]!
+rem Adds TEXT to the prompt
+call :_set_color %%COLOR[%C%]%%
 if defined NEWLINE (
-  set _=%_%%COLOR_BEGIN%%LINE_START%%COLOR_REVERSE%%*%COLOR_END%
+  set "_=%_%%COLOR_BEGIN%%LINE_START%%COLOR_REVERSE%%TEXT%%COLOR_END%"
 ) else (
-  set _=%_%%COLOR_BEGIN%%LINE_MIX%%COLOR_BG_RESET%%*%COLOR_END%
+  set "_=%_%%COLOR_BEGIN%%LINE_MIX%%COLOR_BG_RESET%%TEXT%%COLOR_END%"
 )
 set NEWLINE=
 set /a C=C+1
 goto :eof
 
-:add_link
-call :_add $E]8;;%1$E\%~2$E]8;;$E\
-goto :eof
+:_add_link
+rem Adds TEXT to the prompt as a link to the current directory
+set "TEXT=$E]8;;file://$P$E\%TEXT%$E]8;;$E\"
+goto :_add
 
 :nl
-set _=%_%%COLOR_BG_RESET%%COLOR_NOT_REVERSE%%LINE_END%%COLOR_RESET%$_
+set "_=%_%%COLOR_BG_RESET%%COLOR_NOT_REVERSE%%LINE_END%%COLOR_RESET%$_"
 set NEWLINE=1
 goto :eof
 
 :datetime
-call :_add %CALENDAR_ICON%$D$S%TIME_ICON%$T$H$H$H$H$H$H$S
-goto :eof
+set "TEXT=%CALENDAR_ICON%$D$S%TIME_ICON%$T$H$H$H$H$H$H$S"
+goto :_add
 
 :path
-call :add_link file://$P "%FOLDER_ICON%$P"
-goto :eof
+set "TEXT=%FOLDER_ICON%$P"
+goto :_add_link
 
 :homepath
-call :add_link file://$P "%FOLDER_ICON%!CD:%HOME%=~!"
-goto :eof
+setlocal EnableDelayedExpansion
+for /f "delims=" %%f in ("!CD:%HOME%=~!") do endlocal & set "TEXT=%%f"
+call :_encode
+set "TEXT=%FOLDER_ICON%%TEXT%"
+goto :_add_link
 
 :remote
-if defined REMOTE_UNC (call :_add %REMOTE_ICON%$M) else (set /a C=C+1)
-goto :eof
+if not defined REMOTE_UNC (set /a C=C+1 & goto :eof)
+set "TEXT=%REMOTE_ICON%$M"
+goto :_add
 
 :ssh
-if defined SSHWINUSERDOMAIN (call :_add %REMOTE_ICON%%SSHWINUSERDOMAIN%$S) else (set /a C=C+1)
-goto :eof
+if not defined SSHWINUSERDOMAIN (set /a C=C+1 & goto :eof)
+set "TEXT=%SSHWINUSERDOMAIN%"
+call :_encode
+set "TEXT=%REMOTE_ICON%%TEXT%$S"
+goto :_add
 
 :branch
-set GIT_BRANCH=
+set TEXT=
 for /f "usebackq tokens=*" %%f in (`call git branch --show-current 2^> NUL`) do @(
-  set GIT_BRANCH=%%f
+  set "TEXT=%%f"
 )
-if defined GIT_BRANCH (call :_add %BRANCH_ICON%%GIT_BRANCH%) else (set /a C=C+1)
-goto :eof
+if not defined TEXT (set /a C=C+1 & goto :eof)
+call :_encode
+set "TEXT=%BRANCH_ICON%%TEXT%"
+goto :_add
 
 :_usage
 for %%i in (

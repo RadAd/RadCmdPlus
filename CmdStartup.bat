@@ -29,7 +29,10 @@ if defined RADCMDPLUSDIR goto :end
 
 set RADCMDPLUSDIR=%~dp0
 set RADCMDPLUSUSERDIR=%LOCALAPPDATA%\RadCmdPlus
-set RADCMDPLUSALLDIR=%PROGRAMDATA%\RadCmdPlus
+Rem Program Files because only administrators can write there (any user can add files under ProgramData)
+Rem ProgramW6432 is the same folder for 32-bit and 64-bit cmd
+set "RADCMDPLUSALLDIR=%ProgramFiles%\RadCmdPlus"
+if defined ProgramW6432 set "RADCMDPLUSALLDIR=%ProgramW6432%\RadCmdPlus"
 
 call "%RADCMDPLUSDIR%bin\RadPath.bat" /q add "%RADCMDPLUSDIR%bin"
 

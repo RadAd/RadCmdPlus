@@ -83,6 +83,10 @@ Shim management.
 
 Use shims instead of extending the path.
 
+Shims are created for the current user in `%LOCALAPPDATA%\RadCmdPlus\Shims`.
+From an elevated prompt, use `RadShim create /all <target>` to create a shim for all users in `%ProgramFiles%\RadCmdPlus\Shims`.
+Only do this for targets that other users cannot modify, such as programs in `%ProgramFiles%`.
+
 ## Startup Modules
 The batch files in the repository's [Startup](Startup) folder are optional example modules.
 CmdStartup does not run them from there: it only runs the batch files in `%LOCALAPPDATA%\RadCmdPlus\Startup`.

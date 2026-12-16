@@ -1,6 +1,8 @@
 @echo off
 setlocal
 if not defined RADCMDPLUSUSERDIR set RADCMDPLUSUSERDIR=%LOCALAPPDATA%\RadCmdPlus
+if not defined RADCMDPLUSALLDIR if defined ProgramW6432 set "RADCMDPLUSALLDIR=%ProgramW6432%\RadCmdPlus"
+if not defined RADCMDPLUSALLDIR set "RADCMDPLUSALLDIR=%ProgramFiles%\RadCmdPlus"
 if not defined RAD_SHIM_DIR set RAD_SHIM_DIR=%RADCMDPLUSUSERDIR%\Shims
 set command=%~1
 
@@ -12,27 +14,35 @@ if "%command%" == "/?" goto :usage
 exit /b 1
 
 :create
+set "_hint="
+if /I "%~1" == "/all" (
+  set "RAD_SHIM_DIR=%RADCMDPLUSALLDIR%\Shims"
+  set "_hint= - /all needs an elevated prompt"
+  shift
+)
 if "%~1" == "" (echo Missing target>&2 & exit /b 1)
 if not "%~2" == "" (echo Too many parameters>&2 & exit /b 1)
 
 if not exist "%~1" (call RadColorEcho Cannot find target: {error}%1{reset}>&2 & exit /b 1)
-if not exist "%RAD_SHIM_DIR%" md "%RAD_SHIM_DIR%"
+if not exist "%RAD_SHIM_DIR%" md "%RAD_SHIM_DIR%" 2>nul || (echo Cannot create directory: "%RAD_SHIM_DIR%"%_hint%>&2 & exit /b 1)
 rem Write the full path: a relative target would only work from the current directory
 set "_target=%~f1"
 call RadColorEcho Shim: {info}%_target:&={amp}%{reset}
 if /I "%~x1" == ".bat" (
-  call :write_shim "%RAD_SHIM_DIR%\%~nx1"
+  call :write_shim "%RAD_SHIM_DIR%\%~nx1" || exit /b 1
 ) else if /I "%~x1" == ".cmd" (
-  call :write_shim "%RAD_SHIM_DIR%\%~nx1"
+  call :write_shim "%RAD_SHIM_DIR%\%~nx1" || exit /b 1
 ) else (
-  call :write_shim "%RAD_SHIM_DIR%\%~nx1.bat"
-  call :write_shim "%RAD_SHIM_DIR%\%~n1.bat"
+  call :write_shim "%RAD_SHIM_DIR%\%~nx1.bat" || exit /b 1
+  call :write_shim "%RAD_SHIM_DIR%\%~n1.bat" || exit /b 1
 )
 goto :eof
 
 :write_shim
 rem echo Write: %1
-> %1 echo.@rem Prog="%_target%"
+2>nul (
+  > %1 echo.@rem Prog="%_target%"
+) || (echo Cannot write shim: %1%_hint%>&2 & exit /b 1)
 >> %1 echo.@"%_target%" %%*
 goto :eof
 
@@ -50,8 +60,9 @@ goto :eof
 for %%i in (
     "{white}%~n0{reset} - Shim management"
     ""
-    "{white}%~n0{reset} {yellow}create{reset} {lt}{yellow}target{reset}{gt}    Create a shim for the target executable"
+    "{white}%~n0{reset} {yellow}create{reset} [/all] {lt}{yellow}target{reset}{gt}    Create a shim for the target executable (/all for all users, needs an elevated prompt)"
     ""
     "Shims are created in directory: {white}%RAD_SHIM_DIR%{reset}"
+    "or with /all in directory: {white}%RADCMDPLUSALLDIR%\Shims{reset}"
 ) do call RadColorEcho %%~i
 goto :eof
