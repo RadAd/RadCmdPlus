@@ -2,40 +2,25 @@
 
 if "%~1" == "/?" goto :_usage
 
-where sed.exe > NUL 2>&1 || (echo Unable to find sed.exe>&2 & exit /b)
-
-setlocal ENABLEDELAYEDEXPANSION
+rem Delayed expansion is only on while printing, so ! and ^ in PATH are not changed
+setlocal DisableDelayedExpansion
 if not defined ESC set ESC=
-set NOT_EXIST={error}
-set DUPLICATE={warning}
-for /F "delims=" %%i in ('echo."%PATH:)=^)%" ^| sed.exe "s/;/""\n""/g"') do @if not %%i == "" call :process %%i
-rem for %%i in (%PATH:)=^)%) do @if not %%i == "" call :process %%i
-endlocal
-goto :eof
-
-:process
-set "_=%~1"
-set "_=%_:^=%"
-for %%I in (" " : \ ( ")" "&" ) do @set "_=!_:%%~I=_!"
-
-rem DIR_ARG keeps the ^) escapes for the if block below; call drops a
-rem literal &, so pass it to RadColorEcho as {amp}
-rem (call :process doubled the carets, undo that first)
-set "DIR_ARG=%~1"
-set "DIR_ARG=%DIR_ARG:^^=^%"
-set "DIR_ARG=%DIR_ARG:&={amp}%"
-set "DIR=%~1"
-set "DIR=%DIR:^=%"
-
-if defined %_% (
-    call RadColorEcho %DUPLICATE%%DIR_ARG% [Duplicate]{reset}
-) else if exist "%DIR%" (
-    echo(!DIR!
-) else (
-    call RadColorEcho %NOT_EXIST%%DIR_ARG% [Not Exist]{reset}
+set "_p=%PATH:"=%"
+for %%a in ("%_p:;=" "%") do if not "%%~a" == "" (
+    set "_e=%%~a"
+    set "_color=%ESC%[31m"
+    set "_note= [Not Exist]"
+    if exist "%%~a" set "_note="
+    if defined seen[%%~a] (
+        set "_color=%ESC%[33m"
+        set "_note= [Duplicate]"
+    )
+    set "seen[%%~a]=1"
+    setlocal EnableDelayedExpansion
+    if defined _note (echo(!_color!!_e!!_note!%ESC%[0m) else echo(!_e!
+    endlocal
 )
-set "%_%=1"
-goto :eof
+exit /b 0
 
 :_usage
 for %%i in (
