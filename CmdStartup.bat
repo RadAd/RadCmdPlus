@@ -25,7 +25,9 @@ goto :RadCmdPlusNextSwitch
 endlocal
 
 Rem shortcircuit if inheriting from a process where it is already setup
-if defined RADCMDPLUSDIR goto :inherited
+Rem RADCMDPLUS_INHERITED tells the StartupAlways files which case it is
+set RADCMDPLUS_INHERITED=
+if defined RADCMDPLUSDIR set RADCMDPLUS_INHERITED=1& goto :always
 
 set RADCMDPLUSDIR=%~dp0
 set RADCMDPLUSUSERDIR=%LOCALAPPDATA%\RadCmdPlus
@@ -45,19 +47,10 @@ for %%f in ("%RADCMDPLUSUSERDIR%\Startup\*.bat") do (
     <nul set /p "=." 1>&2 & ver > nul
     call "%%f" || echo Error in "%%f" & ver > nul
 )
-goto :end
 
-Rem Environment variables are inherited but these are not, so they need to be loaded again
-Rem TODO Need a better way for always run batch files
-:inherited
-Rem Aliases belong to the console so they are not inherited (eg start cmd). Only load
-Rem them if there are none, so changes made in an existing console are kept.
-if exist "%RADCMDPLUSUSERDIR%\Startup\Macros.bat" (
-    doskey /macros | findstr "=" > nul || call "%RADCMDPLUSUSERDIR%\Startup\Macros.bat"
-    ver > nul
+:always
+Rem For things that are not inherited through the environment, eg aliases
+for %%f in ("%RADCMDPLUSUSERDIR%\StartupAlways\*.bat") do (
+    call "%%f" || echo Error in "%%f" & ver > nul
 )
-Rem RadLine is loaded into each cmd process
-if not defined RADLINE_DIR if exist "%RADCMDPLUSUSERDIR%\Startup\RadLine.bat" call "%RADCMDPLUSUSERDIR%\Startup\RadLine.bat"
-
-:end
 call "%RADCMDPLUSDIR%bin\RadPostCd.bat"
