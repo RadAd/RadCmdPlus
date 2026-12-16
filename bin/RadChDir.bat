@@ -1,7 +1,37 @@
 @echo off
 setlocal ENABLEEXTENSIONS
-set "_=%~1"
 set CHDIR=cd /d
+rem /d is accepted like the built-in cd, but is always on
+set "_d="
+set "_w=%~1"
+if defined _w set "_w=%_w:"=%"
+if /I "%_w%"=="/d" shift /1 & set "_d=1"
+
+rem Join the words: the built-in cd accepts an unquoted directory with spaces
+set "_="
+set "_many="
+:join
+set "_w=%~1"
+if not defined _w goto :joined
+set "_w=%_w:"=%"
+if defined _ (set "_=%_% %_w%" & set "_many=1") else set "_=%_w%"
+shift /1
+goto :join
+:joined
+if not defined _many goto :have_dir
+rem Joining loses repeated spaces and characters like , ; =
+rem so use the original text, unless it has characters that are not safe to expand
+if not "%_%"=="%_:&=%" goto :have_dir
+if not "%_%"=="%_:|=%" goto :have_dir
+if not "%_%"=="%_:<=%" goto :have_dir
+if not "%_%"=="%_:>=%" goto :have_dir
+set "_=%*"
+for /f "tokens=*" %%a in ("%_:"=%") do set "_=%%a"
+if defined _d for /f "tokens=*" %%a in ("%_:~2%") do set "_=%%a"
+:trim
+if "%_:~-1%"==" " set "_=%_:~0,-1%" & goto :trim
+
+:have_dir
 
 if not defined HOME set HOME=%HOMEDRIVE%%HOMEPATH%
 
@@ -23,7 +53,8 @@ for %%i in (
     ""
     "{white}%~n0{reset} {lt}{yellow}dir{reset}{gt}       - change directory to dir"
     ""
-    "Will always change drive when necessary"
+    "Will always change drive when necessary (/d is accepted but not needed)"
+    "Quotes are not needed around a dir with spaces"
     ""{white}-{reset}" will change to last directory"
     "Network drives will use pushd instead"
     ""{white}~{reset}" will expand to the home directory"
