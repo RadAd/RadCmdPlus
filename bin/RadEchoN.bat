@@ -1,4 +1,5 @@
 @echo off
+if "%~1"=="/?" goto :usage
 
 :: Initialise special characters globally if they don't exist yet (saves CPU cycles)
 :: ESC from the prompt code $E, CR from copy /Z's progress output,
@@ -39,3 +40,19 @@ set "text=!text:%_ESC_BS%=\!"
 
 endlocal
 endlocal
+goto :eof
+
+:usage
+for %%i in (
+    "{white}%~n0{reset} - Like echo but without a new line at the end"
+    ""
+    "{white}%~n0{reset} {quote}{lt}{yellow}text{reset}{gt}{quote}"
+    ""
+    "Put the text in quotes. It can use these escapes:"
+    "  {yellow}\e{reset}   escape character"
+    "  {yellow}\n{reset}   new line"
+    "  {yellow}\r{reset}   carriage return"
+    "  {yellow}\t{reset}   tab"
+    "  {yellow}\\{reset}   backslash"
+) do call RadColorEcho %%~i
+goto :eof

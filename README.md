@@ -58,6 +58,11 @@ Save directory changes in history to quickly change to later.
 
 **alias:** scd
 
+### [RadEchoN](bin/RadEchoN.bat)
+Like echo but without a new line at the end.
+
+Put the text in quotes. It can use these escapes: `\e` (escape character), `\n`, `\r`, `\t` and `\\` (backslash).
+
 ### [RadModule](bin/RadModule.bat)
 Startup module management.
 
@@ -89,8 +94,18 @@ Shim management.
 Use shims instead of extending the path.
 
 Shims are created for the current user in `%LOCALAPPDATA%\RadCmdPlus\Shims`.
+Use `RadShim list` to list them and `RadShim remove <name>` to remove one.
+Only files written by RadShim are listed or removed.
+
 From an elevated prompt, use `RadShim create /all <target>` to create a shim for all users in `%ProgramFiles%\RadCmdPlus\Shims`.
 Only do this for targets that other users cannot modify, such as programs in `%ProgramFiles%`.
+`list` and `remove` also accept `/all`.
+
+### [RadWhich](bin/RadWhich.bat)
+Show what a command name runs.
+
+Looks for aliases, built-in commands, then files in the current directory and the path, and marks the ones that are shadowed.
+Aliases and shims also show what they run.
 
 ## Startup Modules
 The batch files in the repository's [Startup](Startup) and [StartupAlways](StartupAlways) folders are optional example modules.
