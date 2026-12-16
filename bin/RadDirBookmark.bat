@@ -29,9 +29,14 @@ goto :eof
 if "%~1" == "" (echo Missing directory >&2 & exit /b 1)
 if not "%~2" == "" (echo Too many parameters >&2 & exit /b 1)
 if not exist "%file%" (echo No bookmarks >&2 & exit /b 1)
-findstr /X /I /V /C:"%~1" "%file%" > "%file%.new"
-del "%file%"
-ren "%file%.new" %name%
+setlocal DisableDelayedExpansion
+rem Double the backslashes: a trailing one would escape the closing quote
+set "_find=%~1"
+set "_find=%_find:\=\\%"
+findstr /X /I /V /C:"%_find%" "%file%" > "%file%.new"
+rem findstr returns 1 if no bookmarks are left, 2 or more if it failed
+if errorlevel 2 (del "%file%.new" & echo Cannot update bookmarks >&2 & exit /b 1)
+move /y "%file%.new" "%file%" > NUL
 goto :eof
 
 :cd

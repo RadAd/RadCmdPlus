@@ -19,15 +19,27 @@ goto :eof
 if not "%~1" == "" (echo Too many parameters >&2 & exit /b 1)
 set "CD_FIND=%CD%"
 set "CD_FIND=%CD_FIND:\=\\%"
+if not exist "%LOCALAPPDATA%\RadCmdPlus" md "%LOCALAPPDATA%\RadCmdPlus"
+rem Other cmd windows may be updating the file. Only one process at a time can open
+rem the lock file for writing, and it is released even if that process is killed.
+set _tries=0
+:add_lock
+8>&2 2>nul (9>"%file%.lock" call :add_locked 2>&8) && goto :eof
+set /a _tries+=1
+if %_tries% geq 50 (echo Cannot lock directory history >&2 & exit /b 1)
+%SystemRoot%\System32\ping.exe -n 1 127.0.0.1 > NUL
+goto :add_lock
+
+:add_locked
 if exist "%file%" (
   findstr /X /I /V /C:"%CD_FIND%" "%file%" > "%file%.new"
-  del "%file%"
-  ren "%file%.new" %name%
+  rem 1 means no other directories are left, 2 or more that findstr failed: keep the old file
+  if errorlevel 2 (del "%file%.new") else move /y "%file%.new" "%file%" > NUL
 )
 rem Redirect first: a directory ending in a digit would otherwise read as a handle (eg 1>>)
 rem and escape & so a directory like R&D is written whole
 >> "%file%" echo.%CD:&=^&%
-goto :eof
+exit /b 0
 
 :search
 if not "%~1" == "" (echo Too many parameters >&2 & exit /b 1)

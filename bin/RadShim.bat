@@ -24,6 +24,8 @@ if "%~1" == "" (echo Missing target>&2 & exit /b 1)
 if not "%~2" == "" (echo Too many parameters>&2 & exit /b 1)
 
 if not exist "%~1" (call RadColorEcho Cannot find target: {error}%1{reset}>&2 & exit /b 1)
+for %%d in ("%RAD_SHIM_DIR%\.") do set "_dir=%%~fd"
+if /I "%~dp1" == "%_dir%\" (echo Target is already in the shim directory: "%~f1">&2 & exit /b 1)
 if not exist "%RAD_SHIM_DIR%" md "%RAD_SHIM_DIR%" 2>nul || (echo Cannot create directory: "%RAD_SHIM_DIR%"%_hint%>&2 & exit /b 1)
 rem Write the full path: a relative target would only work from the current directory
 set "_target=%~f1"
@@ -40,6 +42,8 @@ goto :eof
 
 :write_shim
 rem echo Write: %1
+rem Only replace files written by this script
+if exist %1 findstr /B /C:"@rem Prog=" %1 > NUL || (echo Not replacing a file that is not a shim: %1>&2 & exit /b 1)
 2>nul (
   > %1 echo.@rem Prog="%_target%"
 ) || (echo Cannot write shim: %1%_hint%>&2 & exit /b 1)
